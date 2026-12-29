@@ -1,46 +1,39 @@
-#!/usr/bin/env python3
-"""Copy the program-drawn entry image to the judge output folder.
+"""Copy the finished picture to wherever the judge looks for it."""
 
-The picture was drawn with a program for this make.fun entry: a cat
-sitting beside a sofa it swears it never touched, while claw marks,
-burst stuffing, a cat-shaped dent and fur say otherwise.
-"""
 import os
 import shutil
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "entry.png"
+SOURCE = Path(__file__).resolve().parent / "entry.png"
 
 
-def output_dirs():
-    dirs = []
+def destinations():
+    places = []
     env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
     if env_dir:
-        dirs.append(Path(env_dir))
-    dirs.append(Path("/output"))
-    dirs.append(HERE / "output")
-    return dirs
+        places.append(Path(env_dir) / "entry.png")
+    places.append(Path("/output/entry.png"))
+    places.append(Path.cwd() / "output" / "entry.png")
+    return places
 
 
 def main():
-    data = SOURCE.read_bytes()
-    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise SystemExit("entry.png is not a PNG")
-    if len(data) > 1024 * 1024:
-        raise SystemExit("entry.png is over the 1 MiB gate")
-    written = []
-    for folder in output_dirs():
+    if not SOURCE.is_file() or SOURCE.stat().st_size == 0:
+        raise SystemExit("entry.png is missing or empty next to main.py")
+    written = 0
+    seen = set()
+    for target in destinations():
+        if target in seen:
+            continue
+        seen.add(target)
         try:
-            folder.mkdir(parents=True, exist_ok=True)
-            target = folder / "entry.png"
-            target.write_bytes(data)
-            written.append(str(target))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SOURCE, target)
+            written += 1
         except OSError:
             continue
-    if not written:
-        raise SystemExit("no writable output folder")
-    print("wrote " + ", ".join(written))
+    if written == 0:
+        raise SystemExit("could not write entry.png anywhere")
 
 
 if __name__ == "__main__":
